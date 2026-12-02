@@ -611,6 +611,21 @@ def _ensure_published_experts_schema(db: DatabasePool) -> None:
     _rebuild_published_experts_identity_schema(db)
 
 
+def _ensure_published_expert_visibility_schema(db: DatabasePool) -> None:
+    """Add the published-expert visibility column when it is missing."""
+    if not _table_exists(db, "published_experts"):
+        return
+    if db.dialect == "postgresql":
+        # Avoid concurrent ADD COLUMN races across replicas.
+        with db.connect() as conn:
+            conn.execute(
+                "ALTER TABLE published_experts "
+                "ADD COLUMN IF NOT EXISTS visibility TEXT NOT NULL DEFAULT 'all'"
+            )
+        return
+    _ensure_column(db, "published_experts", "visibility", "TEXT NOT NULL DEFAULT 'all'")
+
+
 def _relation_exists(db: DatabasePool, table: str, conn: Any | None = None) -> bool:
     def _run(cursor: Any) -> bool:
         if db.dialect == "postgresql":
@@ -2810,6 +2825,7 @@ def run_migrations(db: DatabasePool) -> None:
     _ensure_knowledge_bases_schema(db)
     _ensure_skill_packages_schema(db)
     _ensure_published_experts_schema(db)
+    _ensure_published_expert_visibility_schema(db)
     _ensure_usage_cache_schema(db)
     _ensure_user_invites_schema(db)
     _ensure_thread_message_projection_schema(db)

@@ -21,6 +21,7 @@ STORAGE_FEATURE_KEY = "feature"  # legacy feature-wide key; prefer backend name
 RESOURCE_PLUGIN = "plugin"
 RESOURCE_BRIDGE = "bridge"
 RESOURCE_EXPERT = "expert"
+RESOURCE_PUBLISHED_EXPERT = "published_expert"
 
 RESOURCE_TYPES = frozenset(
     {
@@ -32,6 +33,7 @@ RESOURCE_TYPES = frozenset(
         RESOURCE_PLUGIN,
         RESOURCE_BRIDGE,
         RESOURCE_EXPERT,
+        RESOURCE_PUBLISHED_EXPERT,
     }
 )
 
@@ -259,6 +261,36 @@ def expert_visible_to(
         is_admin=False,
         resource_type=RESOURCE_EXPERT,
         resource_key=str(getattr(row, "agent_id", "")),
+        is_owner=False,
+    )
+
+
+def published_expert_visible_to(
+    repos: Any,
+    row: Any,
+    *,
+    user_id: int,
+    is_admin: bool,
+) -> bool:
+    """Creator and admin always pass; others follow the template audience."""
+    if is_admin:
+        return True
+    if str(getattr(row, "created_by", "")) == str(user_id):
+        return True
+    visibility = str(getattr(row, "visibility", VISIBILITY_ALL) or VISIBILITY_ALL)
+    if visibility == VISIBILITY_ALL:
+        return True
+    if visibility == VISIBILITY_OWNER:
+        return False
+    key = str(getattr(row, "id", ""))
+    # Grants cascade-delete with groups; do not fall back to public.
+    if not repos.resource_group_grant_repo.group_ids(RESOURCE_PUBLISHED_EXPERT, key):
+        return False
+    return GroupAccess(repos).allows(
+        user_id=user_id,
+        is_admin=False,
+        resource_type=RESOURCE_PUBLISHED_EXPERT,
+        resource_key=key,
         is_owner=False,
     )
 
