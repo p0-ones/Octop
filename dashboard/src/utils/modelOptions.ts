@@ -21,6 +21,16 @@ export function modelOptionLabel(m: ModelPickerOption): string {
   return `${m.provider_name} / ${m.name || m.model}`;
 }
 
+/** Expert model allowlist stored in config.models; empty means unlimited. */
+export function readAllowedModelRefs(config: unknown): string[] {
+  if (!config || typeof config !== "object") return [];
+  const raw = (config as Record<string, unknown>).models;
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((item) => (typeof item === "string" ? item.trim() : ""))
+    .filter(Boolean);
+}
+
 export function buildModelSelectOptions(
   models: ModelPickerOption[],
   autoLabel: string,
